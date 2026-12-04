@@ -1,0 +1,37 @@
+.req-link {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.sub-time {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-top: 0.15rem;
+}
+
+.patient-stack,
+.codes-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.patient-name {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.dx-code {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.proc-codes {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.conflict-row td {
+  background: #fff8fa;
+}

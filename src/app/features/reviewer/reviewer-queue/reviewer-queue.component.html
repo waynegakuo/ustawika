@@ -1,0 +1,166 @@
+<div class="stack-lg">
+  <app-page-header
+    title="Clinical Triage Queue"
+    [subtitle]="
+      'Logged in as ' +
+      activePersona().displayName +
+      ' · Claim unassigned cases and issue atomic line-item clinical decisions.'
+    "
+  />
+
+  @if (errorMessage(); as error) {
+    <app-alert-banner tone="error" title="Action blocked" [message]="error" />
+  }
+
+  <section class="kpi-strip" aria-label="Reviewer queue metrics">
+    <div class="kpi-card kpi-hero">
+      <span class="kpi-label">Unassigned Queue</span>
+      <span class="kpi-value">{{ unassigned().length }}</span>
+      <span class="kpi-sub">
+        {{ unassigned().length - conflictCount() }} eligible to claim
+      </span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">My Claimed Cases</span>
+      <span class="kpi-value is-primary">{{ claimedByMe().length }}</span>
+      <span class="kpi-sub">Locked for your review</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Conflict Flagged</span>
+      <span class="kpi-value" [class.is-danger]="conflictCount() > 0">{{ conflictCount() }}</span>
+      <span class="kpi-sub">Treating-provider guardrail</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Completed Decisions</span>
+      <span class="kpi-value">{{ decidedByMe().length }}</span>
+      <span class="kpi-sub is-success">Immutable finalized records</span>
+    </div>
+  </section>
+
+  <section class="card stack-md" aria-label="Reviewer authorization list">
+    <div class="card-header">
+      <div class="filter-bar" role="group" aria-label="Filter queue sections">
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="activeTab() === 'ACTIVE'"
+          (click)="setTab('ACTIVE')"
+        >
+          Active Queue {{ claimedByMe().length + unassigned().length }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="activeTab() === 'UNASSIGNED'"
+          (click)="setTab('UNASSIGNED')"
+        >
+          Unassigned {{ unassigned().length }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="activeTab() === 'CLAIMED'"
+          (click)="setTab('CLAIMED')"
+        >
+          My Claimed {{ claimedByMe().length }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="activeTab() === 'DECIDED'"
+          (click)="setTab('DECIDED')"
+        >
+          My Decided {{ decidedByMe().length }}
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <app-empty-state title="Loading triage queue..." [loading]="true" />
+    } @else if (visibleRequests().length === 0) {
+      <app-empty-state
+        title="No requests in this queue view"
+        description="Switch tabs or check back when provider offices submit new prior authorization requests."
+      />
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Request</th>
+              <th scope="col">Patient</th>
+              <th scope="col">Clinic</th>
+              <th scope="col">ICD-10 &amp; Procedures</th>
+              <th scope="col">Planned Service Date</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (req of visibleRequests(); track req.id) {
+              <tr [class.conflict-row]="hasConflict(req)">
+                <td>
+                  <a class="req-link mono" [routerLink]="['/reviewer/requests', req.id]">
+                    {{ req.requestNumber }}
+                  </a>
+                  <div class="sub-time">{{ req.submittedAt | localTimestamp }}</div>
+                </td>
+                <td>
+                  <div class="patient-stack">
+                    <span class="patient-name">{{ req.patientName }}</span>
+                    @if (hasConflict(req)) {
+                      <app-status-badge status="CONFLICT" />
+                    }
+                  </div>
+                </td>
+                <td>{{ req.clinicName }}</td>
+                <td>
+                  <div class="codes-stack">
+                    <span class="mono dx-code">{{ req.primaryDiagnosisCode }}</span>
+                    <span class="mono proc-codes">{{ formatProcedureCodes(req) }}</span>
+                  </div>
+                </td>
+                <td>{{ req.plannedDateOfService | displayDate }}</td>
+                <td><app-status-badge [status]="req.status" /></td>
+                <td>
+                  @if (req.status === 'UNASSIGNED') {
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      [disabled]="hasConflict(req) || claimingId() === req.id"
+                      [attr.title]="
+                        hasConflict(req)
+                          ? 'Conflict of Interest: You are a treating provider for this patient.'
+                          : 'Claim and lock this request for clinical review'
+                      "
+                      (click)="claimRequest(req)"
+                    >
+                      @if (hasConflict(req)) {
+                        Claim Blocked
+                      } @else if (claimingId() === req.id) {
+                        Claiming...
+                      } @else {
+                        Claim Request
+                      }
+                    </button>
+                  } @else if (req.status === 'CLAIMED') {
+                    <a class="btn btn-primary btn-sm" [routerLink]="['/reviewer/requests', req.id]">
+                      Review &amp; Decide
+                    </a>
+                  } @else {
+                    <a
+                      class="btn btn-secondary btn-sm"
+                      [routerLink]="['/reviewer/requests', req.id]"
+                    >
+                      View Record
+                    </a>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

@@ -1,0 +1,223 @@
+<div class="stack-lg">
+  <app-page-header
+    [title]="request() ? request()!.requestNumber : 'Clinical Review'"
+    [subtitle]="
+      request()
+        ? 'Patient: ' + request()!.patientName + ' · Submitted by ' + request()!.clinicName
+        : undefined
+    "
+    backRoute="/reviewer/queue"
+    backLabel="Back to Triage Queue"
+  >
+    @if (request(); as req) {
+      <app-status-badge [status]="req.status" />
+    }
+  </app-page-header>
+
+  @if (loading()) {
+    <app-empty-state title="Loading authorization request..." [loading]="true" />
+  } @else if (errorMessage() && !request()) {
+    <app-alert-banner tone="error" title="Access restricted" [message]="errorMessage()!" />
+  } @else if (request(); as req) {
+    @if (errorMessage(); as error) {
+      <app-alert-banner tone="error" title="Unable to complete action" [message]="error" />
+    }
+
+    @if (successMessage(); as msg) {
+      <app-alert-banner tone="success" [message]="msg" />
+    }
+
+    @if (isConflict()) {
+      <app-alert-banner
+        tone="error"
+        title="Conflict of Interest: Treating Provider"
+        message="You are listed as a treating physician for this patient. Claiming and reviewing this authorization request is disabled in the UI and blocked at the service layer (403 Conflict)."
+      />
+    }
+
+    <section class="card stack-md" aria-label="Clinical request overview">
+      <div class="card-header">
+        <h2>Case Summary</h2>
+        <span class="mono uuid-label">UUID: {{ req.id }}</span>
+      </div>
+
+      <dl class="meta-grid">
+        <div class="meta-item">
+          <dt>Patient</dt>
+          <dd>{{ req.patientName }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Submitting Clinic</dt>
+          <dd>{{ req.clinicName }} ({{ req.clinicTimezone }})</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Primary ICD-10</dt>
+          <dd class="mono">{{ req.primaryDiagnosisCode }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Planned Date of Service</dt>
+          <dd>{{ req.plannedDateOfService | displayDate }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Assigned Reviewer</dt>
+          <dd>{{ req.assignedReviewerName || 'Unassigned' }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Submitted At</dt>
+          <dd>{{ req.submittedAt | localTimestamp }}</dd>
+        </div>
+      </dl>
+
+      @if (req.clinicalNote) {
+        <div class="clinical-note">
+          <span class="note-label">Provider Clinical Note</span>
+          <p>{{ req.clinicalNote }}</p>
+        </div>
+      }
+
+      @if (req.status === 'UNASSIGNED') {
+        <div class="claim-bar">
+          <p class="claim-copy">
+            @if (isConflict()) {
+              Claiming is permanently disabled for treating providers on this patient.
+            } @else {
+              Claim this request to lock it to your queue and unlock line-item clinical decisions.
+            }
+          </p>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="isConflict() || busy()"
+            (click)="claimCurrentRequest()"
+          >
+            {{ isConflict() ? 'Claim Disabled (Conflict)' : busy() ? 'Claiming...' : 'Claim Request' }}
+          </button>
+        </div>
+      }
+    </section>
+
+    @if (isClaimedByMe()) {
+      <section class="card stack-md" aria-labelledby="decision-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="decision-heading">Granular Line-Item Clinical Decisions</h2>
+            <p class="section-sub">
+              Evaluate every procedure independently. Denials require a clinical rationale.
+              Submission transitions the request atomically and cannot be reversed.
+            </p>
+          </div>
+          @if (previewOverallStatus(); as preview) {
+            <div class="preview-pill">
+              <span>Projected outcome:</span>
+              <app-status-badge [status]="preview" />
+            </div>
+          }
+        </div>
+
+        <div class="decision-list">
+          @for (proc of req.procedures; track proc.id; let i = $index) {
+            @let draft = getDraft(proc.id);
+            <article class="decision-row" [attr.aria-label]="'Procedure ' + proc.code">
+              <div class="decision-row-top">
+                <div class="proc-identity">
+                  <span class="row-num">#{{ i + 1 }}</span>
+                  <span class="code-chip mono">{{ proc.code }}</span>
+                  <span class="units-label">
+                    {{ proc.requestedUnits }} {{ proc.requestedUnits === 1 ? 'unit' : 'units' }}
+                  </span>
+                </div>
+
+                <div
+                  class="decision-toggle"
+                  role="radiogroup"
+                  [attr.aria-label]="'Decision for procedure ' + proc.code"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    class="toggle-btn toggle-approve"
+                    [class.is-selected]="draft.status === 'APPROVED'"
+                    [attr.aria-checked]="draft.status === 'APPROVED'"
+                    (click)="setProcedureDecision(proc.id, 'APPROVED')"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="toggle-btn toggle-deny"
+                    [class.is-selected]="draft.status === 'DENIED'"
+                    [attr.aria-checked]="draft.status === 'DENIED'"
+                    (click)="setProcedureDecision(proc.id, 'DENIED')"
+                  >
+                    Deny
+                  </button>
+                </div>
+              </div>
+
+              @if (draft.status === 'DENIED') {
+                <div class="form-field denial-field">
+                  <label class="form-label" [for]="'denial-reason-' + proc.id">
+                    Clinical Denial Reason <span class="required-mark" aria-hidden="true">*</span>
+                  </label>
+                  <textarea
+                    [id]="'denial-reason-' + proc.id"
+                    rows="2"
+                    class="form-textarea"
+                    [ngModel]="draft.denialReason"
+                    (ngModelChange)="setDenialReason(proc.id, $event)"
+                    placeholder="Enter specific medical necessity or coverage policy rationale..."
+                    aria-required="true"
+                    [attr.aria-invalid]="draft.denialReason.trim().length === 0 ? 'true' : null"
+                    [attr.aria-describedby]="'denial-help-' + proc.id"
+                  ></textarea>
+                  <span
+                    [id]="'denial-help-' + proc.id"
+                    [class]="draft.denialReason.trim().length === 0 ? 'form-error' : 'form-hint'"
+                  >
+                    @if (draft.denialReason.trim().length === 0) {
+                      Required: Enter a clinical denial reason before submitting this decision.
+                    } @else {
+                      Denial rationale documented.
+                    }
+                  </span>
+                </div>
+              }
+            </article>
+          }
+        </div>
+
+        <div class="decision-footer">
+          <p class="footer-note">
+            @if (!canSubmitDecision()) {
+              Complete all procedure selections (and denial reasons for denied rows) to enable
+              submission.
+            } @else {
+              Ready to finalize atomically. Once submitted, decisions are immutable.
+            }
+          </p>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!canSubmitDecision()"
+            (click)="submitAtomicDecision()"
+          >
+            {{ busy() ? 'Submitting Decision...' : 'Submit Decision' }}
+          </button>
+        </div>
+      </section>
+    } @else {
+      <section class="card stack-md" aria-label="Procedure line items">
+        <div class="card-header">
+          <h2>Procedure Line Items</h2>
+          @if (isFinalized()) {
+            <span class="immutable-tag">Finalized &amp; Immutable</span>
+          }
+        </div>
+        <app-procedure-table [procedures]="req.procedures" [showDenialReason]="true" />
+      </section>
+    }
+
+    <app-audit-timeline [events]="req.auditLog" />
+  }
+</div>
