@@ -1,0 +1,160 @@
+<div class="stack-lg">
+  <app-page-header
+    title="Operations Oversight"
+    subtitle="Global cross-clinic queue visibility, reviewer workload balance, case reassignment, and compliance audit history."
+  />
+
+  @if (errorMessage(); as error) {
+    <app-alert-banner tone="error" title="Could not load operations data" [message]="error" />
+  }
+
+  <section class="kpi-strip" aria-label="Operations summary metrics">
+    <div class="kpi-card kpi-hero">
+      <span class="kpi-label">Total System Requests</span>
+      <span class="kpi-value">{{ counts().all }}</span>
+      <span class="kpi-sub">Across all linked clinics</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Unassigned</span>
+      <span class="kpi-value" [class.is-danger]="counts().unassigned > 0">
+        {{ counts().unassigned }}
+      </span>
+      <span class="kpi-sub">Awaiting reviewer claim</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Active Claimed</span>
+      <span class="kpi-value is-primary">{{ counts().claimed }}</span>
+      <span class="kpi-sub">Eligible for reassignment</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Decided</span>
+      <span class="kpi-value">{{ counts().decided }}</span>
+      <span class="kpi-sub is-success">Audited &amp; immutable</span>
+    </div>
+  </section>
+
+  <section class="card stack-md" aria-labelledby="workload-heading">
+    <div class="card-header">
+      <h2 id="workload-heading">Reviewer Workload Summary</h2>
+      <span class="workload-hint">Open (Claimed) queue per clinical reviewer</span>
+    </div>
+
+    <div class="workload-grid">
+      @for (item of workloads(); track item.reviewerId) {
+        <div class="workload-card">
+          <div class="workload-top">
+            <strong class="reviewer-name">{{ item.reviewerName }}</strong>
+            <span class="claimed-pill">{{ item.claimedCount }} open</span>
+          </div>
+          <div class="workload-bar-track" aria-hidden="true">
+            <div
+              class="workload-bar-fill"
+              [style.width.%]="workloadBarPercent(item.claimedCount)"
+            ></div>
+          </div>
+          <div class="workload-foot">
+            <span>{{ item.decidedCount }} finalized</span>
+            @if (item.physicianId) {
+              <span class="physician-flag">Practicing MD · Conflict checks active</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="card stack-md" aria-label="All prior authorization requests">
+    <div class="card-header">
+      <div class="filter-bar" role="group" aria-label="Filter global requests by status">
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="statusFilter() === 'ALL'"
+          (click)="setFilter('ALL')"
+        >
+          All {{ counts().all }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="statusFilter() === 'UNASSIGNED'"
+          (click)="setFilter('UNASSIGNED')"
+        >
+          Unassigned {{ counts().unassigned }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="statusFilter() === 'CLAIMED'"
+          (click)="setFilter('CLAIMED')"
+        >
+          Claimed {{ counts().claimed }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="statusFilter() === 'DECIDED'"
+          (click)="setFilter('DECIDED')"
+        >
+          Decided {{ counts().decided }}
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <app-empty-state title="Loading global requests..." [loading]="true" />
+    } @else if (filteredRequests().length === 0) {
+      <app-empty-state
+        title="No requests match this status filter"
+        description="Choose another filter to inspect active or completed prior authorizations."
+      />
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Request</th>
+              <th scope="col">Clinic</th>
+              <th scope="col">Patient</th>
+              <th scope="col">Planned Service Date</th>
+              <th scope="col">Assigned Reviewer</th>
+              <th scope="col">Status</th>
+              <th scope="col">Audit Events</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (req of filteredRequests(); track req.id) {
+              <tr>
+                <td>
+                  <a class="req-link mono" [routerLink]="['/ops-admin/requests', req.id]">
+                    {{ req.requestNumber }}
+                  </a>
+                  <div class="sub-time">{{ req.submittedAt | localTimestamp }}</div>
+                </td>
+                <td>{{ req.clinicName }}</td>
+                <td class="patient-name">{{ req.patientName }}</td>
+                <td>{{ req.plannedDateOfService | displayDate }}</td>
+                <td>{{ req.assignedReviewerName || 'Unassigned' }}</td>
+                <td><app-status-badge [status]="req.status" /></td>
+                <td>
+                  <span class="audit-count">{{ req.auditLog.length }}</span>
+                </td>
+                <td>
+                  <a
+                    class="btn btn-sm"
+                    [class.btn-primary]="req.status === 'CLAIMED'"
+                    [class.btn-secondary]="req.status !== 'CLAIMED'"
+                    [routerLink]="['/ops-admin/requests', req.id]"
+                  >
+                    {{ req.status === 'CLAIMED' ? 'Inspect / Reassign' : 'Inspect Audit' }}
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

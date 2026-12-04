@@ -1,0 +1,101 @@
+.workload-hint {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.workload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.9rem;
+}
+
+.workload-card {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.workload-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.reviewer-name {
+  font-size: 0.9rem;
+  color: var(--color-ink);
+}
+
+.claimed-pill {
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  padding: 0.14rem 0.55rem;
+  border-radius: var(--radius-pill);
+}
+
+.workload-bar-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+
+.workload-bar-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+  transition: width 0.25s ease;
+}
+
+.workload-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.77rem;
+  color: var(--color-text-muted);
+}
+
+.physician-flag {
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
+
+.req-link {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.sub-time {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-top: 0.15rem;
+}
+
+.patient-name {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.audit-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}

@@ -1,0 +1,123 @@
+<div class="stack-lg">
+  <app-page-header
+    [title]="request() ? request()!.requestNumber : 'Request Oversight'"
+    [subtitle]="
+      request()
+        ? 'Patient: ' + request()!.patientName + ' · ' + request()!.clinicName
+        : undefined
+    "
+    backRoute="/ops-admin/overview"
+    backLabel="Back to Operations Overview"
+  >
+    @if (request(); as req) {
+      <app-status-badge [status]="req.status" />
+    }
+  </app-page-header>
+
+  @if (loading()) {
+    <app-empty-state title="Loading request record..." [loading]="true" />
+  } @else if (errorMessage() && !request()) {
+    <app-alert-banner tone="error" title="Unable to load request" [message]="errorMessage()!" />
+  } @else if (request(); as req) {
+    @if (errorMessage(); as error) {
+      <app-alert-banner tone="error" title="Reassignment blocked" [message]="error" />
+    }
+
+    @if (successMessage(); as msg) {
+      <app-alert-banner tone="success" [message]="msg" />
+    }
+
+    <section class="card stack-md" aria-label="Case metadata">
+      <div class="card-header">
+        <h2>Case Details</h2>
+        <span class="mono uuid-label">UUID: {{ req.id }}</span>
+      </div>
+
+      <dl class="meta-grid">
+        <div class="meta-item">
+          <dt>Patient</dt>
+          <dd>{{ req.patientName }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Clinic</dt>
+          <dd>{{ req.clinicName }} ({{ req.clinicTimezone }})</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Primary ICD-10</dt>
+          <dd class="mono">{{ req.primaryDiagnosisCode }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Planned Date of Service</dt>
+          <dd>{{ req.plannedDateOfService | displayDate }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Assigned Reviewer</dt>
+          <dd>{{ req.assignedReviewerName || 'Unassigned' }}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Submitted At</dt>
+          <dd>{{ req.submittedAt | localTimestamp }}</dd>
+        </div>
+      </dl>
+
+      @if (req.clinicalNote) {
+        <div class="clinical-note">
+          <span class="note-label">Provider Clinical Note</span>
+          <p>{{ req.clinicalNote }}</p>
+        </div>
+      }
+    </section>
+
+    @if (req.status === 'CLAIMED') {
+      <section class="card stack-md" aria-labelledby="reassign-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="reassign-heading">Reassign Claimed Request</h2>
+            <p class="section-sub">
+              Transfer this active case to another eligible clinical reviewer. Reviewers who
+              personally treat {{ req.patientName }} are automatically disabled by the Conflict
+              Guardrail.
+            </p>
+          </div>
+        </div>
+
+        <div class="reassign-controls">
+          <div class="form-field reassign-select-field">
+            <label class="form-label" for="reassign-reviewer-select">Target Clinical Reviewer</label>
+            <select
+              id="reassign-reviewer-select"
+              class="form-select"
+              [ngModel]="selectedReviewerId()"
+              (ngModelChange)="selectedReviewerId.set($event)"
+            >
+              <option value="">Select an eligible reviewer...</option>
+              @for (opt of reassignOptions(); track opt.reviewer.id) {
+                <option [value]="opt.reviewer.id" [disabled]="opt.disabled">
+                  {{ opt.reviewer.displayName }}{{ opt.labelSuffix }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!canReassign()"
+            (click)="submitReassignment()"
+          >
+            {{ reassigning() ? 'Reassigning...' : 'Reassign Case' }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <section class="card stack-md" aria-label="Procedure line items">
+      <div class="card-header">
+        <h2>Procedure Line Items</h2>
+      </div>
+      <app-procedure-table [procedures]="req.procedures" [showDenialReason]="true" />
+    </section>
+
+    <app-audit-timeline [events]="req.auditLog" />
+  }
+</div>
