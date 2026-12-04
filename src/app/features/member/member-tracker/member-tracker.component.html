@@ -1,0 +1,68 @@
+<div class="stack-lg">
+  <app-page-header
+    title="My Authorizations"
+    [subtitle]="
+      'Welcome, ' +
+      activePersona().displayName +
+      ' · Track the approval status of your upcoming medical procedures.'
+    "
+  />
+
+  @if (errorMessage(); as error) {
+    <app-alert-banner tone="error" title="Could not load authorizations" [message]="error" />
+  }
+
+  <section class="kpi-strip" aria-label="Authorization summary">
+    <div class="kpi-card kpi-hero">
+      <span class="kpi-label">Your Requests</span>
+      <span class="kpi-value">{{ procedureCounts().totalRequests }}</span>
+      <span class="kpi-sub">Active &amp; completed authorizations</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Approved Procedures</span>
+      <span class="kpi-value">{{ procedureCounts().approved }}</span>
+      <span class="kpi-sub is-success">Cleared for scheduling</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Pending Procedures</span>
+      <span class="kpi-value is-primary">{{ procedureCounts().pending }}</span>
+      <span class="kpi-sub">Currently under review</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Denied Procedures</span>
+      <span class="kpi-value" [class.is-danger]="procedureCounts().denied > 0">
+        {{ procedureCounts().denied }}
+      </span>
+      <span class="kpi-sub">Contact your clinic for details</span>
+    </div>
+  </section>
+
+  @if (loading()) {
+    <app-empty-state title="Loading your authorizations..." [loading]="true" />
+  } @else if (authorizations().length === 0) {
+    <app-empty-state
+      title="No prior authorization requests on file"
+      description="When your healthcare provider submits a request for an upcoming procedure, its status will appear here."
+    />
+  } @else {
+    <div class="request-cards" aria-label="Prior authorization list">
+      @for (req of authorizations(); track req.id) {
+        <article class="card stack-md">
+          <div class="request-top">
+            <div class="request-heading">
+              <span class="request-number mono">{{ req.requestNumber }}</span>
+              <h2>{{ req.clinicName }}</h2>
+              <p class="service-date">
+                Planned Date of Service:
+                <strong>{{ req.plannedDateOfService | displayDate }}</strong>
+              </p>
+            </div>
+            <app-status-badge [status]="mapMemberBadgeStatus(req.status)" />
+          </div>
+
+          <app-procedure-table [procedures]="req.procedures" [showDenialReason]="false" />
+        </article>
+      }
+    </div>
+  }
+</div>

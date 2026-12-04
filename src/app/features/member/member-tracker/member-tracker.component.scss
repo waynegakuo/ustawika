@@ -1,0 +1,38 @@
+.request-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.request-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.request-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.06rem;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+}
+
+.request-number {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.service-date {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--color-text-secondary);
+}
