@@ -1,0 +1,149 @@
+<div class="stack-lg">
+  <app-page-header
+    title="Clinic Requests"
+    [subtitle]="
+      activeClinic()
+        ? activeClinic()!.name +
+          ' · ' +
+          activeClinic()!.locationLabel +
+          ' (' +
+          activeClinic()!.ianaTimezone +
+          ')'
+        : 'Prior authorization submissions for your clinic'
+    "
+  >
+    <a class="btn btn-primary" routerLink="/provider/new">+ New Request</a>
+  </app-page-header>
+
+  @if (errorMessage(); as error) {
+    <app-alert-banner tone="error" title="Could not load requests" [message]="error" />
+  }
+
+  <section class="kpi-strip" aria-label="Clinic summary metrics">
+    <div class="kpi-card kpi-hero">
+      <span class="kpi-label">Total Clinic Cases</span>
+      <span class="kpi-value">{{ counts().all }}</span>
+      <span class="kpi-sub">{{ counts().open }} in review / queue</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">In Progress</span>
+      <span class="kpi-value is-primary">{{ counts().open }}</span>
+      <span class="kpi-sub">Unassigned or claimed</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Approved</span>
+      <span class="kpi-value">{{ counts().approved }}</span>
+      <span class="kpi-sub is-success">All procedures approved</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Partially Approved</span>
+      <span class="kpi-value">{{ counts().partial }}</span>
+      <span class="kpi-sub">Mixed line-item outcomes</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Denied</span>
+      <span class="kpi-value is-danger">{{ counts().denied }}</span>
+      <span class="kpi-sub">Review denial rationales</span>
+    </div>
+  </section>
+
+  <section class="card stack-md" aria-label="Submitted prior authorization requests">
+    <div class="card-header">
+      <div class="filter-bar" role="group" aria-label="Filter requests by status">
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="filter() === 'ALL'"
+          (click)="setFilter('ALL')"
+        >
+          All {{ counts().all }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="filter() === 'OPEN'"
+          (click)="setFilter('OPEN')"
+        >
+          In Progress {{ counts().open }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="filter() === 'APPROVED'"
+          (click)="setFilter('APPROVED')"
+        >
+          Approved {{ counts().approved }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="filter() === 'PARTIALLY_APPROVED'"
+          (click)="setFilter('PARTIALLY_APPROVED')"
+        >
+          Partially Approved {{ counts().partial }}
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="filter() === 'DENIED'"
+          (click)="setFilter('DENIED')"
+        >
+          Denied {{ counts().denied }}
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <app-empty-state title="Loading clinic requests..." [loading]="true" />
+    } @else if (filteredRequests().length === 0) {
+      <app-empty-state
+        title="No prior authorization requests match this filter"
+        description="Submit a new authorization request for a clinic-linked patient or choose another status filter."
+      >
+        <a class="btn btn-primary btn-sm" routerLink="/provider/new">+ New Request</a>
+      </app-empty-state>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Request</th>
+              <th scope="col">Patient</th>
+              <th scope="col">ICD-10</th>
+              <th scope="col">Procedures</th>
+              <th scope="col">Planned Service Date</th>
+              <th scope="col">Status</th>
+              <th scope="col">Submitted</th>
+              <th scope="col"><span class="sr-only">Action</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (req of filteredRequests(); track req.id) {
+              <tr>
+                <td>
+                  <a class="req-link mono" [routerLink]="['/provider/requests', req.id]">
+                    {{ req.requestNumber }}
+                  </a>
+                </td>
+                <td class="patient-cell">{{ req.patientName }}</td>
+                <td><span class="mono">{{ req.primaryDiagnosisCode }}</span></td>
+                <td>
+                  <span class="mono">{{ formatProcedureCodes(req) }}</span>
+                  <span class="proc-count">({{ req.procedures.length }})</span>
+                </td>
+                <td>{{ req.plannedDateOfService | displayDate }}</td>
+                <td><app-status-badge [status]="req.status" /></td>
+                <td class="submitted-cell">{{ req.submittedAt | localTimestamp }}</td>
+                <td>
+                  <a class="btn btn-secondary btn-sm" [routerLink]="['/provider/requests', req.id]">
+                    Details
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

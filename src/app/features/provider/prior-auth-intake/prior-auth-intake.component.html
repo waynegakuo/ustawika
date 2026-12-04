@@ -1,0 +1,283 @@
+<div class="stack-lg">
+  <app-page-header
+    title="New Prior Authorization"
+    [subtitle]="
+      activeClinic()
+        ? 'Submitting for ' +
+          activeClinic()!.name +
+          ' · Date validation uses ' +
+          activeClinic()!.ianaTimezone +
+          ' (' +
+          activeClinic()!.timezoneAbbrev +
+          ')'
+        : 'Multi-procedure authorization intake'
+    "
+    backRoute="/provider/requests"
+    backLabel="Back to Clinic Requests"
+  />
+
+  @if (bannerError(); as summary) {
+    <app-alert-banner tone="error" title="Please fix the highlighted fields" [message]="summary">
+      @if (fieldErrors().length > 0) {
+        <ul class="error-summary-list">
+          @for (err of fieldErrors(); track $index) {
+            <li>
+              <strong>{{ err.message }}</strong> — {{ err.guidance }}
+            </li>
+          }
+        </ul>
+      }
+    </app-alert-banner>
+  }
+
+  <form class="stack-lg" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <section class="card stack-md" aria-labelledby="patient-section-heading">
+      <div class="card-header">
+        <h2 id="patient-section-heading">1. Patient &amp; Service Schedule</h2>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="form-label" for="intake-patient">
+            Patient <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+          <select
+            id="intake-patient"
+            class="form-select"
+            formControlName="patientId"
+            [attr.aria-invalid]="getFieldError('patientId') ? 'true' : null"
+            [attr.aria-describedby]="getFieldError('patientId') ? 'err-patientId' : 'hint-patientId'"
+          >
+            <option value="">
+              {{ loadingPatients() ? 'Loading clinic patients...' : 'Select a clinic-linked patient' }}
+            </option>
+            @for (patient of patients(); track patient.id) {
+              <option [value]="patient.id">
+                {{ patient.fullName }} ({{ patient.memberNumber }})
+              </option>
+            }
+          </select>
+          <span id="hint-patientId" class="form-hint">
+            Filtered strictly to patients enrolled at {{ activeClinic()?.name }}.
+          </span>
+          @if (getFieldError('patientId'); as err) {
+            <div id="err-patientId" class="form-error" role="alert">
+              <span>{{ err.message }}</span>
+              <span class="form-guidance">{{ err.guidance }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="intake-diagnosis">
+            Primary ICD-10 Diagnosis Code <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="intake-diagnosis"
+            type="text"
+            class="form-input mono"
+            formControlName="primaryDiagnosisCode"
+            placeholder="e.g. M54.5 or M17.11"
+            autocomplete="off"
+            [attr.aria-invalid]="getFieldError('primaryDiagnosisCode') ? 'true' : null"
+            [attr.aria-describedby]="
+              getFieldError('primaryDiagnosisCode') ? 'err-primaryDiagnosisCode' : 'hint-diagnosis'
+            "
+          />
+          <span id="hint-diagnosis" class="form-hint">Standard ICD-10-CM code format.</span>
+          @if (getFieldError('primaryDiagnosisCode'); as err) {
+            <div id="err-primaryDiagnosisCode" class="form-error" role="alert">
+              <span>{{ err.message }}</span>
+              <span class="form-guidance">{{ err.guidance }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="intake-service-date">
+            Planned Date of Service <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="intake-service-date"
+            type="date"
+            class="form-input"
+            formControlName="plannedDateOfService"
+            [attr.aria-invalid]="getFieldError('plannedDateOfService') ? 'true' : null"
+            [attr.aria-describedby]="
+              getFieldError('plannedDateOfService')
+                ? 'err-plannedDateOfService'
+                : 'hint-service-date'
+            "
+          />
+          @if (clinicDateBounds(); as bounds) {
+            <span id="hint-service-date" class="form-hint">
+              Clinic today ({{ activeClinic()?.timezoneAbbrev }}):
+              <strong>{{ bounds.today | displayDate }}</strong> · Allowed through
+              {{ bounds.maxDate | displayDate }}.
+            </span>
+          }
+          @if (getFieldError('plannedDateOfService'); as err) {
+            <div id="err-plannedDateOfService" class="form-error" role="alert">
+              <span>{{ err.message }}</span>
+              <span class="form-guidance">{{ err.guidance }}</span>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (selectedPatient(); as patient) {
+        <div class="coverage-card" aria-live="polite">
+          <div class="coverage-header">
+            <span class="coverage-title">Active Health Plan Coverage</span>
+            <span class="coverage-member mono">Member #{{ patient.memberNumber }}</span>
+          </div>
+          <div class="coverage-details">
+            <span><strong>{{ patient.planName }}</strong></span>
+            <span>
+              Coverage Window:
+              <strong>{{ patient.coverageStart | displayDate }}</strong>
+              &ndash;
+              <strong>{{ patient.coverageEnd | displayDate }}</strong>
+            </span>
+          </div>
+        </div>
+      }
+
+      <div class="form-field">
+        <label class="form-label" for="intake-note">Clinical Note (Optional)</label>
+        <textarea
+          id="intake-note"
+          rows="3"
+          class="form-textarea"
+          formControlName="clinicalNote"
+          placeholder="Document conservative therapy history, imaging findings, or clinical urgency..."
+        ></textarea>
+      </div>
+    </section>
+
+    <section class="card stack-md" aria-labelledby="procedures-section-heading">
+      <div class="card-header">
+        <div>
+          <h2 id="procedures-section-heading">2. Requested Procedures</h2>
+          <p class="section-sub">
+            Add one or more CPT or HCPCS codes. Requests exceeding {{ softUnitThreshold }} units
+            require explicit confirmation before submission.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="addProcedureRow()">
+          + Add Procedure Row
+        </button>
+      </div>
+
+      <div class="procedure-list" formArrayName="procedures">
+        @for (row of proceduresArray.controls; track $index; let i = $index) {
+          <div class="procedure-row" [formGroupName]="i">
+            <div class="row-index">
+              <span class="row-num">#{{ i + 1 }}</span>
+              @if (isRowHighUnits(i)) {
+                <app-status-badge status="HIGH_UNITS" />
+              }
+            </div>
+
+            <div class="row-fields">
+              <div class="form-field">
+                <label class="form-label" [for]="'proc-code-' + i">
+                  CPT / HCPCS Code <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <input
+                  [id]="'proc-code-' + i"
+                  type="text"
+                  class="form-input mono"
+                  formControlName="code"
+                  placeholder="e.g. 97110 or J0585"
+                  autocomplete="off"
+                  [attr.aria-invalid]="getProcedureError(i, 'code') ? 'true' : null"
+                  [attr.aria-describedby]="
+                    getProcedureError(i, 'code') ? 'err-proc-' + i + '-code' : null
+                  "
+                />
+                @if (getProcedureError(i, 'code'); as err) {
+                  <div [id]="'err-proc-' + i + '-code'" class="form-error" role="alert">
+                    <span>{{ err.message }}</span>
+                    <span class="form-guidance">{{ err.guidance }}</span>
+                  </div>
+                }
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" [for]="'proc-units-' + i">
+                  Requested Units <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <input
+                  [id]="'proc-units-' + i"
+                  type="number"
+                  step="1"
+                  class="form-input"
+                  formControlName="requestedUnits"
+                  [attr.aria-invalid]="getProcedureError(i, 'requestedUnits') ? 'true' : null"
+                  [attr.aria-describedby]="
+                    getProcedureError(i, 'requestedUnits')
+                      ? 'err-proc-' + i + '-units'
+                      : isRowHighUnits(i)
+                        ? 'warn-proc-' + i + '-units'
+                        : null
+                  "
+                />
+                @if (getProcedureError(i, 'requestedUnits'); as err) {
+                  <div [id]="'err-proc-' + i + '-units'" class="form-error" role="alert">
+                    <span>{{ err.message }}</span>
+                    <span class="form-guidance">{{ err.guidance }}</span>
+                  </div>
+                } @else if (isRowHighUnits(i)) {
+                  <div [id]="'warn-proc-' + i + '-units'" class="soft-warning-inline" role="status">
+                    Exceeds {{ softUnitThreshold }} units — confirmation will be required before
+                    submitting.
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="row-actions">
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="removeProcedureRow(i)"
+                [disabled]="proceduresArray.length <= 1"
+                [attr.aria-label]="'Remove procedure row ' + (i + 1)"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <div class="form-footer">
+      <a class="btn btn-secondary" routerLink="/provider/requests">Cancel</a>
+      <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+        {{ submitting() ? 'Submitting...' : 'Submit Authorization Request' }}
+      </button>
+    </div>
+  </form>
+</div>
+
+<app-confirm-dialog
+  [open]="highUnitDialogOpen()"
+  title="Confirm High Requested Units (> 30)"
+  description="One or more procedures exceed 30 units. Please verify these quantities are clinically intentional and not a typo before submitting."
+  confirmLabel="Confirm & Submit Request"
+  cancelLabel="Go Back & Edit"
+  (confirmed)="confirmHighUnitsAndSubmit()"
+  (cancelled)="cancelHighUnitDialog()"
+>
+  <ul class="high-units-list">
+    @for (item of pendingHighUnitWarnings(); track item.procedureIndex) {
+      <li>
+        Row #{{ item.procedureIndex + 1 }} —
+        <strong class="mono">{{ item.code || 'Procedure' }}</strong>:
+        <strong>{{ item.requestedUnits }} units</strong>
+      </li>
+    }
+  </ul>
+</app-confirm-dialog>
